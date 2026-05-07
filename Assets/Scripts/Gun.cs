@@ -17,6 +17,7 @@ public class Gun : MonoBehaviour
     [SerializeField] private AudioClip _shotSound;
     [SerializeField] private AudioClip _reloadSound;
     [SerializeField] private AudioClip _emptySound;
+   
 
     private Vector3 _targetOffset = Vector3.zero;
     [Header("Recoil")]
@@ -39,6 +40,7 @@ public class Gun : MonoBehaviour
 
     private float _nextFireTime;
     private bool _isAiming;
+    private bool _isFirePosition;
 
     public event System.Action OnUpdateAmoCount;
 
@@ -96,7 +98,7 @@ public class Gun : MonoBehaviour
         }
 
 
-        if (_isAiming)
+        if (_isAiming || _isFiring)
         {
             Ray ray = new Ray(_virtualCamera.transform.position, _virtualCamera.transform.forward);
 
@@ -121,6 +123,11 @@ public class Gun : MonoBehaviour
     {
         _isFiring = data;
     }
+
+    public void UpdateIsFirePosition(bool data)
+    {
+        _isFirePosition = data;
+    }
     public void UpdateAiming(bool data)
     {
         _isAiming = data;
@@ -129,7 +136,7 @@ public class Gun : MonoBehaviour
     public void Fire()
     {
         Debug.Log("Fire method called");
-        if (!_isAiming) return;
+        //if (!_isAiming) return;
 
 
         if (Time.time < _nextFireTime) return;
@@ -149,12 +156,12 @@ public class Gun : MonoBehaviour
     void Shoot()
     {
         //Debug.Log("Shooting!");
-        if (!_isAiming)
-        {
-            StopFire();
-            return;
+        //if (!_isAiming)
+        //{
+        //    StopFire();
+        //    return;
 
-        }
+        //}
 
         if (currentAmmo <= 0)
         {
@@ -201,6 +208,11 @@ public class Gun : MonoBehaviour
                 int multiplier = 1;
                 if (hit.collider.gameObject.layer == headLayer)
                 {
+
+                    if (!enemy.IsDead())
+                    {
+                        GameEvents.TriggerHeadshotSound();
+                    }
                     multiplier = 5;
                     //enemy.TakeDamage(10 * multiplier, hit.collider, hit.point, hit.normal);
                     enemy.TakeDamage(50, true);

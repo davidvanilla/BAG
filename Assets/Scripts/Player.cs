@@ -93,6 +93,7 @@ public class Player : MonoBehaviour
     [SerializeField] private float _gravity = -9.81f;
     [SerializeField] private float _groundStickForce = -2f; // small downward force when grounded to stick to slopes
     // -----------------------------------------------------------------------------------------
+    private bool isFirePosition = false;
 
     private void Awake()
     {
@@ -131,7 +132,7 @@ public class Player : MonoBehaviour
                 Debug.LogError("No OrbitalFollow component on the virtual camera!");
         }
 
-        _crosshairImage.enabled = false;
+        //_crosshairImage.enabled = false;
 
         // ------------------ REMOVED: Rigidbody initialization ------------------
         // _rigidbody = GetComponent<Rigidbody>();
@@ -142,7 +143,7 @@ public class Player : MonoBehaviour
     private void Start()
     {
         currentHealth = defaultHealth;
-        Application.targetFrameRate = Screen.currentResolution.refreshRate;
+        //Application.targetFrameRate = Screen.currentResolution.refreshRate;
         //UpdateHealth?.Invoke();
         bloodMark.enabled = false;
         Debug.Log($" blood mark {bloodMark.IsActive()}");
@@ -172,6 +173,9 @@ public class Player : MonoBehaviour
         GameEvents.MobileAim += OnSetMobileAim;
         GameEvents.Fire += OnMobileFire;
         GameEvents.CancelFire += OnMobileCancelFire;
+        GameEvents.Reload += OnMobileReload;
+        GameEvents.Heal += OnMobileHeal;
+        GameEvents.Jump += OnMobileJump;
     }
 
     private void OnDisable()
@@ -186,18 +190,32 @@ public class Player : MonoBehaviour
         _playerControlls.Player.Fire.canceled -= OnFireCancelled;
         _playerControlls.Player.Jump.canceled -= OnJump;
         _playerControlls.Player.Heal.canceled -= OnHeal;
+
+
+        GameEvents.SetSprint -= OnSetSprint;
+        GameEvents.MobileAim -= OnSetMobileAim;
+        GameEvents.Fire -= OnMobileFire;
+        GameEvents.CancelFire -= OnMobileCancelFire;
+        GameEvents.Reload -= OnMobileReload;
+        GameEvents.Heal -= OnMobileHeal;
+
         _playerControlls.Disable();
     }
 
     // ------------------ CHANGED: Jump now uses CharacterController velocity ------------------
     private void OnJump(InputAction.CallbackContext context)
     {
+        Jump(); 
+    }
+
+    private void Jump()
+    {
         if (_characterController.isGrounded)
         {
             _animator.SetTrigger("Jump");
 
             // Apply jump velocity (upward + forward)
-            _velocity.y = Mathf.Sqrt(_jumpUpwardForce * -2f * _gravity);
+            _velocity.y = Mathf.Sqrt(_jumpUpwardForce * -1f * _gravity);
 
             // Optional: add forward impulse (we can apply it as part of movement this frame)
             // Since CharacterController.Move handles all movement, we'll apply forward boost manually:
@@ -205,6 +223,11 @@ public class Player : MonoBehaviour
             // We'll apply it as an immediate movement to avoid needing extra velocity component
             _characterController.Move(forwardBoost * Time.deltaTime);
         }
+    }
+
+    private void OnMobileJump()
+    {
+        Jump();
     }
     // -----------------------------------------------------------------------------------------
 
@@ -226,8 +249,9 @@ public class Player : MonoBehaviour
     {
         if (_isReloading) CancelReload();
         _isAiming = true;
-        _isSprinting = false;                     // <-- force walk speed while aiming
-        _currentGun.UpdateAiming(true);
+        _isSprinting = false; 
+        if(_currentGun)
+            _currentGun.UpdateAiming(true);
         _crosshairImage.enabled = true;
         _animator.SetBool("Aim", true);
         _animator.SetBool("Sprint", false);
@@ -235,8 +259,9 @@ public class Player : MonoBehaviour
 
     public void CancelAim()
     {
+        
         _currentGun.UpdateAiming(false);
-        _crosshairImage.enabled = false;
+        //_crosshairImage.enabled = false;
         _isAiming = false;
         // If the user still has the sprint toggle on, re-enable sprint
         _isSprinting = GameState.isMobileSprintButtonOn;  // read from your global state
@@ -268,23 +293,34 @@ public class Player : MonoBehaviour
 
     private void OnFire(InputAction.CallbackContext context)
     {
+        //FaceCameraForward();
        Fire();
     }
 
     private void Fire()
     {
+
         Debug.Log("Fire performed");
-        if (!_isAiming) return;
-        _currentGun.Fire();
+        //if (!_isAiming) return;
+        if(_currentGun)
+            _currentGun.Fire();
     }
 
     public  void OnMobileFire()
     {
+        //FaceCameraForward();
+        isFirePosition = true;
+        _animator.SetBool("Aim", true);
+        _animator.SetBool("Sprint", false);
+
         Fire();
     }
 
     public  void OnMobileCancelFire()
     {
+        isFirePosition = false;
+        _animator.SetBool("Aim", false);
+        _animator.SetBool("Sprint", GameState.isMobileSprintButtonOn);
         CancelFire();
     }
 
@@ -300,6 +336,22 @@ public class Player : MonoBehaviour
 
     private void OnReload(InputAction.CallbackContext context)
     {
+        //if (_isAiming) return;
+        //if (_isSprinting) return;
+        //if (_currentGun.GetCarriedAmo() <= 0) return;
+        //if (_currentGun.GetCurrentAmo() == _currentGun.GetMaxAmo()) return;
+
+        //_animator.SetBool("Reload", true);
+        //_isReloading = true;
+        //_currentGun.StartReload();
+        //if (_reloadCoroutine != null) StopCoroutine(_reloadCoroutine);
+        //_reloadCoroutine = StartCoroutine(ReloadRoutine());
+
+        DoReload();
+    }
+
+    private void DoReload()
+    {
         if (_isAiming) return;
         if (_isSprinting) return;
         if (_currentGun.GetCarriedAmo() <= 0) return;
@@ -312,10 +364,35 @@ public class Player : MonoBehaviour
         _reloadCoroutine = StartCoroutine(ReloadRoutine());
     }
 
+    private void OnMobileReload()
+    {
+        CancelAim();
+        _isSprinting = false;
+        DoReload();
+
+    }
+
+    private void RestoreMobileStateBeforeReload()
+    {
+        _isSprinting = GameState.isMobileSprintButtonOn;
+        if (GameState.isMobileAimButtonOn)
+        {
+            Aim();
+        }
+    }
+
     public void OnReloadSound()
     {
         if (_currentGun != null)
             _currentGun.PlayReloadSound();
+    }
+
+    private void FaceCameraForward()
+    {
+        if (_camera == null) return;
+        Vector3 forward = Vector3.ProjectOnPlane(_camera.forward, Vector3.up).normalized;
+        if (forward.sqrMagnitude > 0.001f)
+            transform.rotation = Quaternion.LookRotation(forward);
     }
 
     private IEnumerator ReloadRoutine()
@@ -335,6 +412,7 @@ public class Player : MonoBehaviour
         _animator.SetBool("Reload", false);
         _isReloading = false;
         _reloadCoroutine = null;
+        RestoreMobileStateBeforeReload();
     }
 
     private void CancelReload()
@@ -347,6 +425,7 @@ public class Player : MonoBehaviour
         }
         _animator.SetBool("Reload", false);
         _isReloading = false;
+        //RestoreMobileStateBeforeReload();
     }
 
     // ------------------ REMOVED: OnJumpPerformed (duplicate) ------------------
@@ -549,7 +628,17 @@ public class Player : MonoBehaviour
         camForward.Normalize();
         camRight.Normalize();
 
+
+        // set player move speed
         _moveSpeed = _isSprinting ? _sprintSpeed : _walkSpeed;
+        if (_isAiming)
+        {
+            _moveSpeed = _walkSpeed;
+        }
+        if (_isReloading)
+        {
+            _moveSpeed = 0;
+        }
 
         _desiredMoveDirection =
             camForward * _moveInput.y +
@@ -581,6 +670,7 @@ public class Player : MonoBehaviour
             (_desiredMoveDirection * _desiredMoveSpeed
             + _velocity) * Time.deltaTime;
 
+        
         _characterController.Move(move);
     }
     void OnAnimatorMove()
@@ -591,14 +681,21 @@ public class Player : MonoBehaviour
     private void LateUpdate()
     {
         if (_camera == null) return;
-        Vector3 forward = _camera.forward;
-        forward.y = 0;
+        Vector3 forward = Vector3.ProjectOnPlane(_camera.forward, Vector3.up);
+
+        if (forward.sqrMagnitude < 0.001f)
+            return;
+
         forward.Normalize();
 
-        if (_isAiming)
+        if (_isAiming || isFirePosition)
         {
             // Aim locks straight to camera forward
-            transform.rotation = Quaternion.LookRotation(forward);
+            transform.rotation = Quaternion.Slerp(
+                transform.rotation,
+                Quaternion.LookRotation(forward),
+                Time.deltaTime * 20f   // very fast, almost instantaneous
+            );
             return;
         }
 
@@ -678,9 +775,22 @@ public class Player : MonoBehaviour
     }
     private void OnHeal(InputAction.CallbackContext context)
     {
+        //if (extraHealth <= 0) return;
+        //Heal();
+        //playerAudio.PlayOneShot(healClip);
+        DoHeal();
+    }
+
+    private void DoHeal()
+    {
         if (extraHealth <= 0) return;
         Heal();
         playerAudio.PlayOneShot(healClip);
+    }
+
+    private void OnMobileHeal()
+    {
+        DoHeal();
     }
     public void PlayPickup() => playerAudio.PlayOneShot(pickupClip);
     public GameObject GetPlayerRightHand() => playerRightHand;

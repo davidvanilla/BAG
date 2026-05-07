@@ -44,6 +44,7 @@ public class IconToggle : MonoBehaviour
                         GameState.isMobileSprintButtonOn = _isOn;
                         break;
                     case ButtonType.Aim:
+                        GameState.isMobileAimButtonOn = _isOn;
                         GameEvents.TriggerMobileAim(_isOn);
                         break;
                 }

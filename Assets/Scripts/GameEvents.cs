@@ -27,6 +27,13 @@ public static class GameEvents
     public static event Action Fire;
     public static event Action CancelFire;
 
+    public static event Action Reload;
+    public static event Action Heal;
+
+    public static event Action Jump;
+
+    public static event Action HeadshotSound;
+
     public static void TriggerSetSprint(bool isSprint)
     {
         SetSprint?.Invoke(isSprint);
@@ -84,5 +91,25 @@ public static class GameEvents
     public static void TriggerCancelFire()
     {
         CancelFire?.Invoke();
+    }
+
+    public static void TriggerReload()
+    {
+        Reload?.Invoke();
+    }
+
+    public static void TriggerHeal()
+    {
+        Heal?.Invoke();
+    }
+
+    public static void TriggerJump()
+    {
+        Jump?.Invoke();
+    }
+
+    public static void TriggerHeadshotSound()
+    {
+        HeadshotSound?.Invoke();
     }
 }

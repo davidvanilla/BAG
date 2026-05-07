@@ -4,7 +4,7 @@ using UnityEngine.AI;
 public class Enemy : MonoBehaviour, IDamageable
 {
     [Header("References")]
-    public Transform player;
+    private Transform player;
     private NavMeshAgent agent;
 
     [Header("Settings")]
@@ -43,8 +43,11 @@ public class Enemy : MonoBehaviour, IDamageable
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
-        GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
+     
+        var playerObj = GameObject.FindGameObjectWithTag("Player").gameObject;
+        player = playerObj.transform;
         playerScript = playerObj.GetComponent<Player>();
+
 
         currentHealth = maxHealth;
         animator = GetComponent<Animator>();
@@ -264,5 +267,10 @@ public class Enemy : MonoBehaviour, IDamageable
 
 
         GameEvents.TriggerZombieDied();
+    }
+
+    public bool IsDead()
+    {
+        return isDead;
     }
 }

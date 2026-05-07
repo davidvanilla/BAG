@@ -6,118 +6,132 @@ using UnityEngine.UI;
 public class GamePlayUIData : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI amoCount;
-
-    [SerializeField] private Player player;
     [SerializeField] private GameObject health;
+    [SerializeField] private TextMeshProUGUI pickupText;
+    [SerializeField] private GameObject pickupButton;
+
+    private Player player;
+    private Gun _currentGun;
+
     private Slider healthSlider;
     private Image healthFill;
     private TextMeshProUGUI healthCount;
     private TextMeshProUGUI healthCountExtra;
-    [SerializeField]private TextMeshProUGUI pickupText;
-    [SerializeField] private GameObject pickupButton;
 
-    private Gun _currentGun;
-
-    // Update is called once per frame
-    void Update()
+    private void Awake()
     {
-        
+        // Get references early, safe to do in Awake
+        player = GameObject.FindGameObjectWithTag("Player")?.GetComponent<Player>();
+
+        if (health != null)
+        {
+            healthSlider = health.GetComponent<Slider>();
+            var fillObject = health.transform.Find("Fill");
+            if (fillObject != null) healthFill = fillObject.GetComponent<Image>();
+            var countObject = health.transform.Find("Count");
+            if (countObject != null) healthCount = countObject.GetComponent<TextMeshProUGUI>();
+            var countExtraObject = health.transform.Find("Extra");
+            if (countExtraObject != null) healthCountExtra = countExtraObject.GetComponent<TextMeshProUGUI>();
+        }
     }
 
-
-    private void Start()
-    {
-        UpdateAmoCount();
-       
-        pickupText.enabled = false;
-        pickupButton.SetActive(false);
-        healthSlider = health.GetComponent<Slider>();
-        var fillObject = health.transform.Find("Fill");
-        healthFill = fillObject.GetComponent<Image>();
-        var countObject = health.transform.Find("Count");
-        healthCount = countObject.GetComponent<TextMeshProUGUI>();
-        var countExtraObject = health.transform.Find("Extra");
-        healthCountExtra = countExtraObject.GetComponent<TextMeshProUGUI>();
-        SetHealth();
-
-    }
     private void OnEnable()
     {
-        _currentGun = player.GetCurrentGun(); 
+        // Only subscribe if references exist
+        if (player != null)
+        {
+            player.UpdateHealth += SetHealth;
+        }
+
+        // Get current gun – may be null on start, safe
+        if (player != null)
+            _currentGun = player.GetCurrentGun();
+
         if (_currentGun != null)
             _currentGun.OnUpdateAmoCount += UpdateAmoCount;
-
-        player.UpdateHealth += SetHealth;
 
         GameEvents.OnEnteredItem += OnEnteredItem;
         GameEvents.OnExitedItem += OnExitedPickupItem;
         GameEvents.OnHealthChanged += SetHealth;
-
         GameEvents.DestroyItem += OnGameItemDestroy;
-
         GameEvents.OnAmoCountChanged += UpdateAmoCount;
-
     }
+
+    private void Start()
+    {
+        // Initial UI update (already safe because Awake already ran)
+        if (player != null)
+        {
+            SetHealth();
+            UpdateAmoCount();
+        }
+
+        // Hide pickup UI
+        if (pickupText != null) pickupText.enabled = false;
+        if (pickupButton != null) pickupButton.SetActive(false);
+    }
+
     private void OnDisable()
     {
+        if (player != null)
+            player.UpdateHealth -= SetHealth;
+
         if (_currentGun != null)
             _currentGun.OnUpdateAmoCount -= UpdateAmoCount;
 
-        player.UpdateHealth -= SetHealth;
-
         GameEvents.OnEnteredItem -= OnEnteredItem;
         GameEvents.OnExitedItem -= OnExitedPickupItem;
-
         GameEvents.OnHealthChanged -= SetHealth;
-
         GameEvents.DestroyItem -= OnGameItemDestroy;
-
         GameEvents.OnAmoCountChanged -= UpdateAmoCount;
     }
 
-
     private void OnGameItemDestroy(GameObject obj)
     {
-        player.SetNearItem(ItemType.None);
-        player.SetItemPrefab(null);
-        pickupText.enabled = false;
-        player.SetRiffleType(RiffleType.None);
+        if (player != null)
+        {
+            player.SetNearItem(ItemType.None);
+            player.SetItemPrefab(null);
+            player.SetRiffleType(RiffleType.None);
+        }
+        if (pickupText != null) pickupText.enabled = false;
+        if (pickupButton != null) pickupButton.SetActive(false);
         if (obj != null) Destroy(obj);
-        pickupButton.SetActive(false);
     }
 
     public void OnExitedPickupItem()
     {
-        player.SetNearItem(ItemType.None);
-        player.SetItemPrefab(null);
-        pickupText.enabled = false;
-        player.SetRiffleType(RiffleType.None);
-
-        pickupButton.SetActive(false);
+        if (player != null)
+        {
+            player.SetNearItem(ItemType.None);
+            player.SetItemPrefab(null);
+            player.SetRiffleType(RiffleType.None);
+        }
+        if (pickupText != null) pickupText.enabled = false;
+        if (pickupButton != null) pickupButton.SetActive(false);
     }
 
     public void OnEnteredItem()
     {
-        pickupText.enabled = true;
-        pickupButton.SetActive(true);
-
+        if (pickupText != null) pickupText.enabled = true;
+        if (pickupButton != null) pickupButton.SetActive(true);
     }
-
-
 
     public void UpdateAmoCount()
     {
-        _currentGun = player.GetCurrentGun();
-        if (_currentGun != null)
+        // Refresh gun reference in case it was picked up after start
+        if (player != null)
+            _currentGun = player.GetCurrentGun();
+
+        if (_currentGun != null && amoCount != null)
             amoCount.text = $"{_currentGun.GetCurrentAmo()} / {_currentGun.GetCarriedAmo()}";
     }
 
     public void SetHealth()
     {
-        Debug.Log(player.GetHealth());
-        healthSlider.value = player.GetHealth();
-        healthCount.text = $"{player.GetHealth()}";
-        healthCountExtra.text = $"{player.GetExtraHealth()}";
+        if (player == null) return;
+        if (healthSlider != null) healthSlider.value = player.GetHealth();
+        if (healthCount != null) healthCount.text = $"{player.GetHealth()}";
+        if (healthCountExtra != null) healthCountExtra.text = $"{player.GetExtraHealth()}";
     }
-
 }

@@ -163,25 +163,33 @@ public class PlayerInteractions : MonoBehaviour
             //newGunObj.transform.localRotation = Quaternion.Euler(93.496f, -38.13202f, 30.90199f);
 
             switch (player.Name) { 
-              case "REMI":
-                newGunObj.transform.localPosition = new Vector3(-0.149f, 0.362f, 0.107f);
-                newGunObj.transform.localRotation = Quaternion.Euler(113.841f, -130.302f, -64.44598f);
-                Debug.Log("Using REMI gun ARLP");
-                //newGunObj.transform.localPosition = new Vector3(-0.163f, 0f, -0.038f);
-                //newGunObj.transform.localRotation = Quaternion.Euler(-81.804f, -323.099f, 336.353f);
-                break;
 
-            case "AMOS":
+                case "REMI":
+                    newGunObj.transform.localPosition = new Vector3(-0.149f, 0.362f, 0.107f);
+                    newGunObj.transform.localRotation = Quaternion.Euler(113.841f, -130.302f, -64.44598f);
+                    Debug.Log("Using REMI gun ARLP");
+                    //newGunObj.transform.localPosition = new Vector3(-0.163f, 0f, -0.038f);
+                    //newGunObj.transform.localRotation = Quaternion.Euler(-81.804f, -323.099f, 336.353f);
+                    break;
 
-                break;
+                case "AMOS":
 
-            default:
-                newGunObj.transform.localPosition = new Vector3(-0.08642835f, 0.1261911f, 0.01415792f);
-                newGunObj.transform.localRotation = Quaternion.Euler(101.045f, -54.15698f, 10.56f);
-                break;
+                    break;
+
+                case "HOPE":
+                    newGunObj.transform.localPosition = new Vector3(-0.0879f, 0.1835f, 0.0376f);
+                    newGunObj.transform.localRotation = Quaternion.Euler(124.289f, -137.306f, -70.64301f);
+                    Debug.Log("Using HOPE gun ARLP");
+                    break;
+
+                default:
+                    newGunObj.transform.localPosition = new Vector3(-0.08642835f, 0.1261911f, 0.01415792f);
+                    newGunObj.transform.localRotation = Quaternion.Euler(101.045f, -54.15698f, 10.56f);
+                    break;
              }
        
         }
+       
 
 
         // remove rigid body for new gun

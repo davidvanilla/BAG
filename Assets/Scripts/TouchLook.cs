@@ -14,7 +14,7 @@ public class TouchLook : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
     private CinemachineOrbitalFollow orbitalFollow;
     private Vector2 lastTouchPosition;
     private bool isTouching = false;
-
+    private Vector2 smoothedDelta;
     private void Start()
     {
         if (virtualCamera != null)
@@ -41,15 +41,26 @@ public class TouchLook : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
         // IMPORTANT: no time scaling
         lastTouchPosition = eventData.position;
 
-        if (delta.sqrMagnitude < 0.001f) return;
+        float deadzonePixels = 2f; 
+        if (delta.sqrMagnitude < deadzonePixels * deadzonePixels)
+            return;
 
         float sensitivityFactor = sensitivity;
+        smoothedDelta = Vector2.Lerp(smoothedDelta, delta, 1f - 0.3f);
+        orbitalFollow.HorizontalAxis.Value += smoothedDelta.x * sensitivityFactor;
+        orbitalFollow.VerticalAxis.Value -= smoothedDelta.y * sensitivityFactor;
 
-        orbitalFollow.HorizontalAxis.Value += delta.x * sensitivityFactor;
-        orbitalFollow.VerticalAxis.Value -= delta.y * sensitivityFactor;
 
+        orbitalFollow.VerticalAxis.Value = Mathf.Clamp(
+            orbitalFollow.VerticalAxis.Value,
+            -80f,
+            80f
+        );
         // Optional but VERY important: keep values sane (prevents runaway drift)
         orbitalFollow.HorizontalAxis.Value = Mathf.Repeat(orbitalFollow.HorizontalAxis.Value, 360f);
+
+
+       
     }
 
     public void OnPointerUp(PointerEventData eventData)

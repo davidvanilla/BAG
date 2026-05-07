@@ -46,6 +46,8 @@ public class ShooterEnemy : MonoBehaviour, IDamageable
     private Vector3 currentOffset;
     private float nextOffsetTime;
 
+    private bool isAiming = false;
+
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
@@ -58,7 +60,7 @@ public class ShooterEnemy : MonoBehaviour, IDamageable
         currentHealth = maxHealth;
         currentAmmo = magazineSize;
 
-        agent.stoppingDistance = stoppingDistance + Random.Range(-1f, 1f);
+        agent.stoppingDistance = stoppingDistance;
         agent.updateRotation = false;      // We rotate manually for aiming
         animator.SetBool("HasRiffle", true);
 
@@ -76,11 +78,12 @@ public class ShooterEnemy : MonoBehaviour, IDamageable
             agent.isStopped = true;
             return;
         }
-
         float distance = Vector3.Distance(transform.position, player.position);
+        isAiming = (!isReloading && distance <= attackRange && HasLineOfSight() && currentAmmo > 0);
+   
         //Debug.Log($"Distance: {distance}, AttackRange: {attackRange}, CanSee: {HasLineOfSight()}, Ammo: {currentAmmo}, Reloading: {isReloading}");
         // --- Movement ---
-        if (distance > stoppingDistance && !isReloading)
+        if (distance > stoppingDistance && !isReloading && !isAiming)
         {
             agent.isStopped = false;
             if (Time.time >= nextPathUpdate)
@@ -112,6 +115,7 @@ public class ShooterEnemy : MonoBehaviour, IDamageable
             animator.SetBool("Sprint", false);
             animator.SetFloat("Walk", 0f);
             animator?.SetBool("Aim", true);
+            agent.velocity = Vector3.zero;
         }
 
         // --- Face the player (aiming) ---
@@ -152,7 +156,7 @@ public class ShooterEnemy : MonoBehaviour, IDamageable
     bool HasLineOfSight()
     {
         Vector3 start = gunMuzzle.position;
-        Vector3 end = player.position + Vector3.up * 0.5f; // Aim at chest/head
+        Vector3 end = player.position + Vector3.up * 2f; // Aim at chest/head
         int playerGunLayer = LayerMask.NameToLayer("PlayerGun");
         int layerMask = ~((1 << playerGunLayer) | (1 << gameObject.layer));
         if (Physics.Linecast(start, end, out RaycastHit hit, layerMask))
@@ -166,9 +170,12 @@ public class ShooterEnemy : MonoBehaviour, IDamageable
 
     void Shoot()
     {
+        agent.velocity = Vector3.zero;
+        agent.isStopped = true;
         // Play shoot animation and sound
         animator?.SetBool("Aim", true);
         if (audioSource && shootSound)
+            audioSource.pitch = Random.Range(0.9f, 1.1f);
             audioSource.PlayOneShot(shootSound);
         
         // Muzzle flash
@@ -178,7 +185,7 @@ public class ShooterEnemy : MonoBehaviour, IDamageable
             _muzzleLight.enabled = true;
 
         // Calculate spread
-        Vector3 aimDir = (player.position + Vector3.up * 0.3f - gunMuzzle.position).normalized;
+        Vector3 aimDir = (player.position + Vector3.up * 2f - gunMuzzle.position).normalized;
         float spreadX = Random.Range(-accuracySpread, accuracySpread);
         float spreadY = Random.Range(-accuracySpread, accuracySpread);
         Quaternion spread = Quaternion.Euler(spreadX, spreadY, 0);
@@ -286,5 +293,10 @@ public class ShooterEnemy : MonoBehaviour, IDamageable
         }
         if (push != Vector3.zero)
             agent.velocity += push * 2f;
+    }
+
+    public bool IsDead()
+    {
+        return isDead;
     }
 }

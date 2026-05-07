@@ -22,6 +22,27 @@ public class HandleGamePlayButttons : MonoBehaviour
         GameEvents.TriggerMobilePickClick();
     }
 
+    public void HandleReload()
+    {
+        
+        Debug.Log("reload button clicked");
+        GameEvents.TriggerReload();
+    }
+
+    public void HandleHeal()
+    {
+        Debug.Log("Heal button clicked");
+        GameEvents.TriggerHeal();
+
+    }
+
+    public void HandleJump()
+    {
+
+        Debug.Log("Jump button clicked");
+        GameEvents.TriggerJump();
+    }
+
     //public void Fire()
     //{
     //    GameEvents.TriggerFire();

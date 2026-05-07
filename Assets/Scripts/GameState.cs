@@ -9,5 +9,6 @@ namespace Assets.Scripts
     public static class GameState
     {
         public static bool isMobileSprintButtonOn;
+        public static bool isMobileAimButtonOn;
     }
 }

@@ -3,7 +3,8 @@
 --- !u!78 &1
 TagManager:
   serializedVersion: 3
-  tags: []
+  tags:
+  - Model
   layers:
   - Default
   - TransparentFX
@@ -14,10 +15,10 @@ TagManager:
   - Player
   - Ground
   - PlayerGun
-  - 
-  - 
-  - 
-  - 
+  - ZombieHand
+  - enemy_body
+  - enemy_head
+  - Environment
   - 
   - 
   - 
