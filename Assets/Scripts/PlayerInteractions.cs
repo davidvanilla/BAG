@@ -175,6 +175,11 @@ public class PlayerInteractions : MonoBehaviour
                 case "AMOS":
 
                     break;
+                case "JAMES":
+                    newGunObj.transform.localPosition = new Vector3(-0.08f, 0.143f, 0.061f);
+                    newGunObj.transform.localRotation = Quaternion.Euler(73.835f, 83.707f, 144.855f);
+                    Debug.Log("Using JAMES gun ARLP");
+                    break;
 
                 case "HOPE":
                     newGunObj.transform.localPosition = new Vector3(-0.0879f, 0.1835f, 0.0376f);

@@ -33,6 +33,25 @@ public static class GameEvents
     public static event Action Jump;
 
     public static event Action HeadshotSound;
+    public static event Action DeathMenu;
+
+    public static event Action UpdateBloodMark;
+    public static event Action UpdateBloodImage;
+
+
+    public static void TriggerUpdateBloodMark()
+    {
+        UpdateBloodMark?.Invoke();
+    }
+
+    public static void TriggerUpdateBloodImage()
+    {
+        UpdateBloodImage?.Invoke();
+    }
+    public static void TriggerDeathMenu()
+    {
+        DeathMenu?.Invoke();
+    }
 
     public static void TriggerSetSprint(bool isSprint)
     {

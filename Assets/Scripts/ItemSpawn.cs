@@ -7,7 +7,7 @@ public class ItemSpawn : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        SpawnRandomItemAt(transform.position);
+        SpawnRandomItemAt(new Vector3(0,0,0));
     }
 
     // Update is called once per frame
@@ -29,7 +29,8 @@ public class ItemSpawn : MonoBehaviour
         GameObject pickupObject = null;
         if (selected.ItemPrefab != null)
         {
-            pickupObject = Instantiate(selected.ItemPrefab, position, Quaternion.identity);
+            pickupObject = Instantiate(selected.ItemPrefab, transform);
+            
         }
     }
 }

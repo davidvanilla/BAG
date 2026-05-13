@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -6,72 +7,79 @@ using UnityEngine.UI;
 public class LoadingScreenController : MonoBehaviour
 {
     [Header("Cover Art")]
-    public Image coverImage;               // Drag your cover art Image here
+    public Image coverImage;
+    public Slider progressBar;
+    public float minimumDisplayTime = 2.0f;
+    public float sliderSmoothSpeed = 5.0f;
 
-    [Header("Loading Bar (Optional)")]
-    public Slider progressBar;             // Leave unassigned if you don't want a bar
+    // Callback when loading is finished and scene is activated
+    public event Action OnLoadingComplete;
 
-    [Header("Settings")]
-    public string nextSceneName = "MainMenu";
-    public float minimumDisplayTime = 2.0f;   // Show the cover art for at least this long
-    public float sliderSmoothSpeed = 5.0f;    // How fast the slider catches up to real progress
+    private Coroutine loadCoroutine;
+
+    public bool autoStart;
+    public string defaultScene = "MainMenu";
 
     private void Start()
     {
-        StartCoroutine(LoadNextSceneAsync());
+        if (autoStart)
+        {
+            StartLoading(defaultScene);
+        }
+        
+    }
+    /// <summary>Call this to start the loading process.</summary>
+    public void StartLoading(string sceneName)
+    {
+        if (loadCoroutine != null)
+            StopCoroutine(loadCoroutine);
+
+        loadCoroutine = StartCoroutine(LoadAsync(sceneName));
     }
 
-    private IEnumerator LoadNextSceneAsync()
+
+
+    private IEnumerator LoadAsync(string sceneName)
     {
-        float startTime = Time.time;
+        float startTime = Time.unscaledTime;   // use unscaled so it works even if timeScale is 0
         float currentSliderValue = 0f;
 
-        // Begin loading the next scene asynchronously, but don't activate yet
-        AsyncOperation operation = SceneManager.LoadSceneAsync(nextSceneName);
+        AsyncOperation operation = SceneManager.LoadSceneAsync(sceneName);
         operation.allowSceneActivation = false;
 
+        // Safety: if the operation completes instantly (rare), still honour minimum time
         while (!operation.isDone)
         {
-            // Real progress (0 to 0.9). After 0.9 it's ready to activate.
             float realProgress = Mathf.Clamp01(operation.progress / 0.9f);
+            currentSliderValue = Mathf.Lerp(currentSliderValue, realProgress,
+                Time.unscaledDeltaTime * sliderSmoothSpeed);
 
-            // Debug: print the raw progress so you can see what's happening in the Console
-            Debug.Log($"Raw progress: {operation.progress:F2}");
-
-            // Smoothly move the displayed slider value towards the real progress
-            currentSliderValue = Mathf.Lerp(currentSliderValue, realProgress, Time.deltaTime * sliderSmoothSpeed);
-
-            // Update the UI slider if it exists
             if (progressBar != null)
-            {
                 progressBar.value = currentSliderValue;
-                Debug.Log($"Slider value: {currentSliderValue:F2}");   // Optional debug
-            }
 
-            // If the scene is fully loaded (progress ≥ 0.9)
+            // Scene is ready to activate?
             if (operation.progress >= 0.9f)
             {
-                // Wait until both: minimum display time has passed AND the slider animation has visually reached 1.0
-                float elapsed = Time.time - startTime;
+                float elapsed = Time.unscaledTime - startTime;
                 if (elapsed >= minimumDisplayTime && currentSliderValue >= 0.99f)
                 {
-                    // Finalise the slider at exactly 1.0
-                    if (progressBar != null)
-                        progressBar.value = 1f;
-
-                    // Activate the loaded scene
+                    if (progressBar != null) progressBar.value = 1f;
                     operation.allowSceneActivation = true;
-                    yield break;   // Exit the coroutine
+                    break;
                 }
                 else
                 {
-                    // Keep the slider moving towards 1.0 even if real progress is already 1.0
-                    // (guarantees the bar fills smoothly during the remaining minimum time)
-                    currentSliderValue = Mathf.MoveTowards(currentSliderValue, 1f, Time.deltaTime / Mathf.Max(0.01f, minimumDisplayTime - elapsed));
+                    // Force slider towards 1.0 while waiting for minimum time
+                    currentSliderValue = Mathf.MoveTowards(currentSliderValue, 1f,
+                        Time.unscaledDeltaTime / Mathf.Max(0.01f, minimumDisplayTime - elapsed));
                 }
             }
 
             yield return null;
         }
+
+        // The new scene is now active – fire callback
+        OnLoadingComplete?.Invoke();
+        loadCoroutine = null;
     }
 }

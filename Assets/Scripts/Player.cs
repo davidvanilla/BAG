@@ -61,9 +61,8 @@ public class Player : MonoBehaviour
     private int currentHealth;
     private int extraHealth = 0;
 
-    [SerializeField] private Image bloodOverlay;
-    private float bloodFadeDuration = 0.5f;
-    private float maxBloodAlpha = 0.6f;
+ 
+   
 
     public float damageCooldown = 0.5f;
     private float lastDamageTime;
@@ -94,7 +93,7 @@ public class Player : MonoBehaviour
     [SerializeField] private float _groundStickForce = -2f; // small downward force when grounded to stick to slopes
     // -----------------------------------------------------------------------------------------
     private bool isFirePosition = false;
-
+    public static Player Instance { get; private set; }
     private void Awake()
     {
         Debug.Log("Awake called");
@@ -132,6 +131,14 @@ public class Player : MonoBehaviour
                 Debug.LogError("No OrbitalFollow component on the virtual camera!");
         }
 
+
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+
         //_crosshairImage.enabled = false;
 
         // ------------------ REMOVED: Rigidbody initialization ------------------
@@ -140,18 +147,25 @@ public class Player : MonoBehaviour
         // -----------------------------------------------------------------------
     }
 
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;        // clean up when player is destroyed
+    }
+
     private void Start()
     {
         currentHealth = defaultHealth;
         //Application.targetFrameRate = Screen.currentResolution.refreshRate;
         //UpdateHealth?.Invoke();
-        bloodMark.enabled = false;
-        Debug.Log($" blood mark {bloodMark.IsActive()}");
+         //bloodMark.enabled = false;
+        //Debug.Log($" blood mark {bloodMark.IsActive()}");
         hitReaction = GetComponent<HitReaction>();
         zombieHandLayer = LayerMask.NameToLayer("ZombieHand");
         _targetRotation = transform.rotation;
 
-        
+        GameEvents.TriggerHealthChanged();
+        //GameEvents.TriggerAmoCountChanged();
     }
 
     private void OnEnable()
@@ -198,6 +212,7 @@ public class Player : MonoBehaviour
         GameEvents.CancelFire -= OnMobileCancelFire;
         GameEvents.Reload -= OnMobileReload;
         GameEvents.Heal -= OnMobileHeal;
+        GameEvents.Jump -= OnMobileJump;
 
         _playerControlls.Disable();
     }
@@ -293,8 +308,11 @@ public class Player : MonoBehaviour
 
     private void OnFire(InputAction.CallbackContext context)
     {
+        isFirePosition = true;
+        _animator.SetBool("Aim", true);
+        _animator.SetBool("Sprint", false);
         //FaceCameraForward();
-       Fire();
+        Fire();
     }
 
     private void Fire()
@@ -452,22 +470,22 @@ public class Player : MonoBehaviour
         Debug.Log($"current player health {currentHealth}");
         if (currentHealth < 90)
         {
-            if (bloodOverlay != null)
-            {
-                if (damageFlashCoroutine != null)
-                    StopCoroutine(damageFlashCoroutine);
-                damageFlashCoroutine = StartCoroutine(ShowBloodEffect());
-            }
+            GameEvents.TriggerUpdateBloodImage();
         }
         if (currentHealth <= 0)
         {
-            isDead = true;
-            if (hasRiffle)
-                _animator.SetTrigger("Die1");
-            else
-                _animator.SetTrigger("DieNW");
+            HandleDeath();
         }
         GameEvents.TriggerHealthChanged();
+    }
+    private void HandleDeath()
+    {
+        isDead = true;
+        if (hasRiffle)
+            _animator.SetTrigger("Die1");
+        else
+            _animator.SetTrigger("DieNW");
+        GameEvents.TriggerDeathMenu();
     }
 
     public void TakeGunDamage()
@@ -475,56 +493,22 @@ public class Player : MonoBehaviour
         hitReaction.TriggerHitReaction(0.5f);
         currentHealth -= 10;
         Debug.Log($"current player health {currentHealth}");
-        StartCoroutine(ShowBloodMark());
+
+        GameEvents.TriggerUpdateBloodMark();
         if (currentHealth < 20)
         {
-            if (bloodOverlay != null)
-            {
-                if (damageFlashCoroutine != null)
-                    StopCoroutine(damageFlashCoroutine);
-                damageFlashCoroutine = StartCoroutine(ShowBloodEffect());
-            }
+            GameEvents.TriggerUpdateBloodImage();
         }
         if (currentHealth <= 0)
         {
-            isDead = true;
-            if (hasRiffle)
-                _animator.SetTrigger("Die1");
-            else
-                _animator.SetTrigger("DieNW");
+            HandleDeath();
         }
         GameEvents.TriggerHealthChanged();
     }
 
-    private IEnumerator ShowBloodMark()
-    {
-        float elapsed = 0f;
-        while (elapsed < bloodFadeDuration)
-        {
-            elapsed += Time.deltaTime;
-            bloodMark.enabled = true;
-            yield return null;
-        }
-        bloodMark.enabled = false;
-    }
+    
 
-    private IEnumerator ShowBloodEffect()
-    {
-        Color color = bloodOverlay.color;
-        color.a = maxBloodAlpha;
-        bloodOverlay.color = color;
-        float elapsed = 0f;
-        while (elapsed < bloodFadeDuration)
-        {
-            elapsed += Time.deltaTime;
-            float alpha = Mathf.Lerp(maxBloodAlpha, 0f, elapsed / bloodFadeDuration);
-            color.a = alpha;
-            bloodOverlay.color = color;
-            yield return null;
-        }
-        color.a = 0f;
-        bloodOverlay.color = color;
-    }
+  
 
     private IEnumerator PlayVault()
     {
@@ -575,35 +559,35 @@ public class Player : MonoBehaviour
         _moveInput = Vector2.zero;
     }
 
-    private IEnumerator FlashBloodEffect()
-    {
-        while (true)
-        {
-            float elapsed = 0f;
-            float fadeDuration = 0.2f;
-            while (elapsed < fadeDuration)
-            {
-                elapsed += Time.deltaTime;
-                float alpha = Mathf.Lerp(0f, maxBloodAlpha, elapsed / fadeDuration);
-                Color c = bloodOverlay.color;
-                c.a = alpha;
-                bloodOverlay.color = c;
-                yield return null;
-            }
-            yield return new WaitForSeconds(0.5f);
-            elapsed = 0f;
-            while (elapsed < fadeDuration)
-            {
-                elapsed += Time.deltaTime;
-                float alpha = Mathf.Lerp(maxBloodAlpha, 0f, elapsed / fadeDuration);
-                Color c = bloodOverlay.color;
-                c.a = alpha;
-                bloodOverlay.color = c;
-                yield return null;
-            }
-            yield return new WaitForSeconds(0.8f);
-        }
-    }
+    //private IEnumerator FlashBloodEffect()
+    //{
+    //    while (true)
+    //    {
+    //        float elapsed = 0f;
+    //        float fadeDuration = 0.2f;
+    //        while (elapsed < fadeDuration)
+    //        {
+    //            elapsed += Time.deltaTime;
+    //            float alpha = Mathf.Lerp(0f, maxBloodAlpha, elapsed / fadeDuration);
+    //            Color c = bloodOverlay.color;
+    //            c.a = alpha;
+    //            bloodOverlay.color = c;
+    //            yield return null;
+    //        }
+    //        yield return new WaitForSeconds(0.5f);
+    //        elapsed = 0f;
+    //        while (elapsed < fadeDuration)
+    //        {
+    //            elapsed += Time.deltaTime;
+    //            float alpha = Mathf.Lerp(maxBloodAlpha, 0f, elapsed / fadeDuration);
+    //            Color c = bloodOverlay.color;
+    //            c.a = alpha;
+    //            bloodOverlay.color = c;
+    //            yield return null;
+    //        }
+    //        yield return new WaitForSeconds(0.8f);
+    //    }
+    //}
 
     private void Update()
     {
@@ -688,16 +672,24 @@ public class Player : MonoBehaviour
 
         forward.Normalize();
 
-        if (_isAiming || isFirePosition)
-        {
-            // Aim locks straight to camera forward
-            transform.rotation = Quaternion.Slerp(
-                transform.rotation,
-                Quaternion.LookRotation(forward),
-                Time.deltaTime * 20f   // very fast, almost instantaneous
-            );
-            return;
-        }
+        //if (_isAiming || isFirePosition)
+        //{
+        //    // Aim locks straight to camera forward
+        //    transform.rotation = Quaternion.Slerp(
+        //        transform.rotation,
+        //        Quaternion.LookRotation(forward),
+        //        Time.deltaTime * 20f   // very fast, almost instantaneous
+        //    );
+        //    return;
+        //}
+
+        // always look forward
+        float rotSpeed = (_isAiming || isFirePosition) ? 20f : _rotationSpeed;
+        transform.rotation = Quaternion.Slerp(
+            transform.rotation,
+            Quaternion.LookRotation(forward),
+            rotSpeed * Time.deltaTime
+        );
 
         if (_desiredMoveDirection.sqrMagnitude > 0.01f)
         {

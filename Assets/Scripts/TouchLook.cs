@@ -1,7 +1,8 @@
-using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.EventSystems;
 using Unity.Cinemachine; // Add this namespace
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 public class TouchLook : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
 {
@@ -15,6 +16,26 @@ public class TouchLook : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, 
     private Vector2 lastTouchPosition;
     private bool isTouching = false;
     private Vector2 smoothedDelta;
+
+
+    private void OnEnable() => SceneManager.sceneLoaded += OnSceneLoaded;
+    private void OnDisable() => SceneManager.sceneLoaded -= OnSceneLoaded;
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        // Find the *current* Cinemachine camera in the newly loaded scene
+        var cam = GameObject.FindAnyObjectByType<CinemachineCamera>();
+        if (cam != null)
+        {
+            virtualCamera = cam;
+            orbitalFollow = cam.GetComponent<CinemachineOrbitalFollow>();
+        }
+        else
+        {
+            Debug.LogWarning("TouchLook: No CinemachineCamera found after scene load.");
+            orbitalFollow = null;
+        }
+    }
     private void Start()
     {
         if (virtualCamera != null)
